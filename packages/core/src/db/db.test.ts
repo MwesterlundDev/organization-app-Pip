@@ -27,7 +27,7 @@ function openDb() {
       return { rows: [] };
     }
     stmt.setReturnArrays(true);
-    const rows = stmt.all(...(params as never[])) as unknown[][];
+    const rows = stmt.all(...(params as never[])) as unknown as unknown[][];
     return { rows: method === 'get' ? (rows[0] ?? []) : rows };
   });
   return db;

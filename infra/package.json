@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit",
-    "synth": "cdk synth"
+    "synth": "cdk synth",
+    "test": "vitest run"
   },
   "dependencies": {
     "aws-cdk-lib": "^2.279.0",
@@ -14,6 +15,8 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "aws-cdk": "^2.1150.0",
-    "tsx": "^4.23.16"
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
   }
 }

@@ -47,18 +47,19 @@ flowchart LR
 
 ## Tech stack
 
-| Area           | Choice                                      |
-| -------------- | ------------------------------------------- |
-| Language       | TypeScript throughout                       |
-| Monorepo       | pnpm workspaces                             |
-| Phone app      | React Native with Expo                      |
-| Desktop app    | Electron (menu bar app)                     |
-| Local storage  | SQLite with Drizzle ORM, on both devices    |
-| Validation     | Zod                                         |
-| Backend        | AWS: API Gateway, Lambda, DynamoDB, Cognito |
-| AI             | Amazon Bedrock                              |
-| Infrastructure | AWS CDK                                     |
-| Tests          | Vitest and fast-check                       |
+| Area           | Choice                                                          |
+| -------------- | --------------------------------------------------------------- |
+| Language       | TypeScript throughout                                           |
+| Monorepo       | pnpm workspaces                                                 |
+| Phone app      | React Native with Expo                                          |
+| Desktop app    | Electron (menu bar app)                                         |
+| Local storage  | SQLite with Drizzle ORM, on both devices                        |
+| Validation     | Zod                                                             |
+| Backend        | AWS: API Gateway, Lambda, DynamoDB                              |
+| Auth           | Google sign-in (OIDC), checked by an API Gateway JWT authorizer |
+| AI             | Amazon Bedrock                                                  |
+| Infrastructure | AWS CDK                                                         |
+| Tests          | Vitest and fast-check                                           |
 
 ## Repository layout
 
@@ -66,10 +67,10 @@ flowchart LR
 apps/
   mobile/      Expo app for iPhone (not started)
   desktop/     Electron app for Mac (not started)
-  backend/     Lambda handlers for the sync API (not started)
+  backend/     Sync API: event log store, push and pull handlers, Google auth (built)
 packages/
   core/        Events, clock, reducer and SQLite schema (built)
-infra/         AWS CDK app (empty stack deployed)
+infra/         AWS CDK app: event table, HTTP API, Lambdas (not deployed yet)
 ```
 
 ### `packages/core`
@@ -93,6 +94,7 @@ Requires Node 24 (`nvm use` reads `.nvmrc`) and pnpm 12.
 pnpm install
 pnpm build        # type-check and build every package
 pnpm test         # run all tests
+pnpm typecheck    # also type-check the test files
 pnpm lint
 pnpm format       # or: pnpm format:check
 pnpm cdk synth    # generate the CloudFormation template, no AWS calls
@@ -117,7 +119,23 @@ pnpm cdk bootstrap   # once per account and region
 pnpm cdk deploy
 ```
 
-The stack is empty so far, so deploying it creates nothing that costs money.
+Personal settings come from environment variables, so nothing about you is committed. If they are unset, the API refuses every request.
+
+| Variable                   | What it is                                                      |
+| -------------------------- | --------------------------------------------------------------- |
+| `PIP_OWNER_EMAIL`          | The one Google account allowed to use the API                   |
+| `PIP_GOOGLE_CLIENT_ID`     | OAuth client ID(s) the API accepts tokens for (comma-separated) |
+| `PIP_GOOGLE_CLIENT_SECRET` | Used only by the local sign-in script                           |
+
+At this volume the stack costs well under a dollar a month: DynamoDB is pay-per-request, and the API is throttled.
+
+### Trying the sync API
+
+```sh
+pnpm sign-in                     # opens a browser; caches tokens outside the repo
+export PIP_API_URL=<ApiUrl from the deploy output>
+pnpm converge                    # two simulated devices with conflicting edits, through the real API
+```
 
 ## Testing
 
@@ -129,7 +147,7 @@ The database tests run the generated migration on an in-memory SQLite database a
 
 - [x] Foundations: monorepo, CI, empty CDK stack deployed
 - [x] Core package: events, clock, reducer, SQLite schema, property tests
-- [ ] Sync backend: DynamoDB event log, push and pull API, Cognito
+- [ ] Sync backend: DynamoDB event log, push and pull API, Google sign-in (code and tests done, deploying next)
 - [ ] Phone app, local-first: capture and sync
 - [ ] Pip's brain: first steps and "not now" conversations via Bedrock
 - [ ] The face and week list: the first usable version

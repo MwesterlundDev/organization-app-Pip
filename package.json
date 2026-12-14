@@ -12,7 +12,10 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "cdk": "pnpm --filter @pip/infra exec cdk"
+    "cdk": "pnpm --filter @pip/infra exec cdk",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "sign-in": "pnpm --filter @pip/backend sign-in",
+    "converge": "pnpm --filter @pip/backend converge"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

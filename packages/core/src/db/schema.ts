@@ -26,6 +26,8 @@ export const events = sqliteTable(
     /** Set by the server. Null until the event has synced. */
     ingestId: text('ingest_id'),
     synced: integer('synced', { mode: 'boolean' }).notNull().default(false),
+    /** Why the server rejected this event. Set events leave the outbox and are not retried. */
+    syncError: text('sync_error'),
   },
   (t) => [
     index('events_task_idx').on(t.taskId, t.hlc),

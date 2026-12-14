@@ -14,7 +14,7 @@ const list = (value: string | undefined) =>
 new PipStack(app, 'PipStack', {
   env: {
     account: process.env.CDK_DEFAULT_ACCOUNT,
-    region: process.env.CDK_DEFAULT_REGION,
+    region: process.env.PIP_AWS_REGION || process.env.CDK_DEFAULT_REGION,
   },
   ownerEmail: process.env.PIP_OWNER_EMAIL?.trim(),
   googleClientIds: list(process.env.PIP_GOOGLE_CLIENT_ID),

@@ -4,3 +4,6 @@ packages:
   - infra
 allowBuilds:
   esbuild: true
+permissions:
+  expo-sqlite:
+    skills: false

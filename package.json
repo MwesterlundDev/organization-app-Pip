@@ -15,10 +15,13 @@
     "cdk": "pnpm --filter @pip/infra exec cdk",
     "typecheck": "pnpm -r --if-present typecheck",
     "sign-in": "pnpm --filter @pip/backend sign-in",
-    "converge": "pnpm --filter @pip/backend converge"
+    "converge": "pnpm --filter @pip/backend converge",
+    "events": "pnpm --filter @pip/backend events"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/better-sqlite3": "^9.6.0",
+    "better-sqlite3": "^13.2.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "prettier": "^3.10.2",

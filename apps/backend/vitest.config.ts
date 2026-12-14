@@ -6,6 +6,7 @@ export default defineConfig({
   test: { exclude: ['dist/**', 'node_modules/**'] },
   resolve: {
     alias: {
+      '@pip/sync': fileURLToPath(new URL('../../packages/sync/src/index.ts', import.meta.url)),
       '@pip/core': fileURLToPath(new URL('../../packages/core/src/index.ts', import.meta.url)),
     },
   },

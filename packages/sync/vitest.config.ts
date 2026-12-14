@@ -1,0 +1,12 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+// Use core's source directly, so tests don't need `core` to be built first.
+export default defineConfig({
+  test: { exclude: ['dist/**', 'node_modules/**'] },
+  resolve: {
+    alias: {
+      '@pip/core': fileURLToPath(new URL('../core/src/index.ts', import.meta.url)),
+    },
+  },
+});

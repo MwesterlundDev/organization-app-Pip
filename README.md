@@ -4,7 +4,7 @@ A gentle, local-first task organizer with a small companion called Pip. It takes
 
 It runs on an iPhone (capture and organize) and a MacBook (do the work), and the two stay in sync without needing to be online at the same time.
 
-> **Status: work in progress.** The core logic is built and tested. The sync backend, the apps and Pip's brain come next. See [Roadmap](#roadmap).
+> **Status: work in progress.** The core logic and sync backend are built, and the phone app captures and syncs. Pip's brain and the Mac app come later. See [Roadmap](#roadmap).
 
 ## How it works
 
@@ -65,26 +65,38 @@ flowchart LR
 
 ```
 apps/
-  mobile/      Expo app for iPhone (not started)
+  mobile/      Expo app for iPhone: offline capture, voice, Google sign-in, sync (running on a device)
   desktop/     Electron app for Mac (not started)
   backend/     Sync API: event log store, push and pull handlers, Google auth (built)
 packages/
   core/        Events, clock, reducer and SQLite schema (built)
-infra/         AWS CDK app: event table, HTTP API, Lambdas (not deployed yet)
+  sync/        The sync engine: local store, outbox, sync loop (built)
+infra/         AWS CDK app: event table, HTTP API, Lambdas (deployed)
 ```
+
+### `packages/sync`
+
+The engine that both apps share: a device's local copy of its events and tasks, the outbox, and the loop that pushes and pulls. It's written against Drizzle's synchronous SQLite type and tested on real SQLite in Node, so it needs no phone to test.
+
+| Module           | What it does                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `local-store.ts` | One device's events, tasks, outbox, cursor and clock. Every method is a single transaction |
+| `sync.ts`        | `syncOnce`: push the outbox in batches, then pull until caught up                          |
+| `controller.ts`  | Decides when to sync: debounced, one at a time, backing off on failure                     |
+| `db.ts`          | `migrate(db)` for any driver                                                               |
 
 ### `packages/core`
 
 Everything the apps and the backend must agree on lives here, so there is one definition of an event and one set of rules for turning events into tasks.
 
-| Module       | What it does                                                                                                |
-| ------------ | ----------------------------------------------------------------------------------------------------------- |
-| `events.ts`  | The event envelope and all event types, validated with Zod                                                  |
-| `tasks.ts`   | The task read model                                                                                         |
-| `hlc.ts`     | Hybrid logical clock: create, compare and update on receive, with a guard against a clock far in the future |
-| `ids.ts`     | UUID v7 event IDs, which sort by creation time                                                              |
-| `reducer.ts` | Turns events into a task, and decides whether a new event needs a full rebuild                              |
-| `db/`        | Drizzle SQLite schema and row mappers. It defines tables only, so each app brings its own driver            |
+| Module       | What it does                                                                                                          |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `events.ts`  | The event envelope and all event types, validated with Zod                                                            |
+| `tasks.ts`   | The task read model                                                                                                   |
+| `hlc.ts`     | Hybrid logical clock: create, compare and update on receive, with a guard against a clock far in the future           |
+| `ids.ts`     | UUID v7 event IDs, which sort by creation time                                                                        |
+| `reducer.ts` | Turns events into a task, and decides whether a new event needs a full rebuild                                        |
+| `db/`        | Drizzle SQLite schema, row mappers and embedded migrations. It defines tables only, so each app brings its own driver |
 
 ## Getting started
 
@@ -119,22 +131,32 @@ pnpm cdk bootstrap   # once per account and region
 pnpm cdk deploy
 ```
 
-Personal settings come from environment variables, so nothing about you is committed. If they are unset, the API refuses every request.
+Personal settings live in an untracked `.env` at the repo root, so nothing about you is committed. Copy `.env.example` to `.env` and fill it in. `cdk` and the scripts below load it, and a variable already set in your shell wins. If the owner or client IDs are unset, the API refuses every request.
 
-| Variable                   | What it is                                                      |
-| -------------------------- | --------------------------------------------------------------- |
-| `PIP_OWNER_EMAIL`          | The one Google account allowed to use the API                   |
-| `PIP_GOOGLE_CLIENT_ID`     | OAuth client ID(s) the API accepts tokens for (comma-separated) |
-| `PIP_GOOGLE_CLIENT_SECRET` | Used only by the local sign-in script                           |
+| Variable                   | What it is                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| `PIP_OWNER_EMAIL`          | The one Google account allowed to use the API                                  |
+| `PIP_GOOGLE_CLIENT_ID`     | OAuth client ID(s) the API accepts tokens for (comma-separated, desktop first) |
+| `PIP_GOOGLE_CLIENT_SECRET` | Used only by the local scripts                                                 |
+| `PIP_API_URL`              | The `ApiUrl` from the deploy output, used by the scripts                       |
+| `PIP_AWS_REGION`           | Region to deploy to. Defaults to your AWS CLI region                           |
 
 At this volume the stack costs well under a dollar a month: DynamoDB is pay-per-request, and the API is throttled.
+
+### Running the phone app
+
+Needs Xcode and an iOS OAuth client. Copy `apps/mobile/.env.example` to `apps/mobile/.env`, fill it in, add the same client ID to `PIP_GOOGLE_CLIENT_ID` and redeploy. Then:
+
+```sh
+pnpm --filter @pip/mobile ios --device
+```
 
 ### Trying the sync API
 
 ```sh
 pnpm sign-in                     # opens a browser; caches tokens outside the repo
-export PIP_API_URL=<ApiUrl from the deploy output>
-pnpm converge                    # two simulated devices with conflicting edits, through the real API
+pnpm converge                    # two simulated devices (the real sync engine) with conflicting edits, through the real API
+pnpm events                      # what the server holds for you (--log for every event, --all to include test tasks)
 ```
 
 ## Testing
@@ -147,8 +169,8 @@ The database tests run the generated migration on an in-memory SQLite database a
 
 - [x] Foundations: monorepo, CI, empty CDK stack deployed
 - [x] Core package: events, clock, reducer, SQLite schema, property tests
-- [ ] Sync backend: DynamoDB event log, push and pull API, Google sign-in (code and tests done, deploying next)
-- [ ] Phone app, local-first: capture and sync
+- [x] Sync backend: DynamoDB event log, push and pull API, Google sign-in
+- [ ] Phone app, local-first: capture and sync (working on a device, final checks left)
 - [ ] Pip's brain: first steps and "not now" conversations via Bedrock
 - [ ] The face and week list: the first usable version
 - [ ] Nudges and push notifications

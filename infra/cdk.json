@@ -1,3 +1,3 @@
 {
-  "app": "tsx bin/pip.ts"
+  "app": "tsx --env-file-if-exists=../.env bin/pip.ts"
 }

@@ -36,7 +36,14 @@ export class PipStack extends Stack {
 
   constructor(scope: Construct, id: string, props: PipStackProps = {}) {
     super(scope, id, props);
-    const { ownerEmail = '', googleClientIds = [] } = props;
+    const { ownerEmail = '' } = props;
+    // API Gateway refuses a repeated audience, so drop repeats instead of failing the deploy.
+    const googleClientIds = [...new Set(props.googleClientIds ?? [])];
+    if (googleClientIds.length < (props.googleClientIds ?? []).length) {
+      Annotations.of(this).addWarning(
+        'PIP_GOOGLE_CLIENT_ID lists the same client ID more than once. Repeats were ignored. Check that the iOS client ID was added, not the desktop one again.',
+      );
+    }
 
     if (ownerEmail === '' || googleClientIds.length === 0) {
       Annotations.of(this).addWarning(

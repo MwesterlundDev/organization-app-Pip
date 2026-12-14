@@ -2,10 +2,33 @@
   "name": "@pip/mobile",
   "private": true,
   "version": "0.0.0",
-  "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "index.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "start": "expo start",
+    "ios": "expo run:ios",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "bundle-check": "expo export --platform ios --output-dir dist-check"
+  },
+  "dependencies": {
+    "@pip/core": "workspace:*",
+    "@pip/sync": "workspace:*",
+    "@react-native-community/netinfo": "12.0.1",
+    "drizzle-orm": "^0.45.4",
+    "expo": "~58.1.3",
+    "expo-auth-session": "~58.0.20",
+    "expo-crypto": "~58.0.9",
+    "expo-dev-client": "~58.0.23",
+    "expo-secure-store": "~58.0.4",
+    "expo-speech-recognition": "~58.2.0",
+    "expo-sqlite": "~58.0.19",
+    "expo-status-bar": "~58.0.6",
+    "expo-web-browser": "~58.1.0",
+    "react": "19.3.0",
+    "react-native": "0.88.2"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
   }
 }

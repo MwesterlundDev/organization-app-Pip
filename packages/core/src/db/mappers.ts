@@ -17,6 +17,7 @@ export function eventToRow(event: Event, synced: boolean): NewEventRow {
     conversation: event.conversation ?? null,
     ingestId: event.ingestId ?? null,
     synced,
+    syncError: null,
   };
 }
 

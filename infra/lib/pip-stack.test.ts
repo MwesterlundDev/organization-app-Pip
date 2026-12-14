@@ -102,6 +102,25 @@ describe('Lambdas', () => {
   });
 });
 
+describe('with a client ID listed twice', () => {
+  const template = build({
+    ownerEmail: 'me@example.com',
+    googleClientIds: [
+      'desktop.apps.googleusercontent.com',
+      'ios.apps.googleusercontent.com',
+      'desktop.apps.googleusercontent.com',
+    ],
+  });
+
+  it('accepts each client once, so the deploy is not refused', () => {
+    template.hasResourceProperties('AWS::ApiGatewayV2::Authorizer', {
+      JwtConfiguration: {
+        Audience: ['desktop.apps.googleusercontent.com', 'ios.apps.googleusercontent.com'],
+      },
+    });
+  });
+});
+
 describe('with no personal settings', () => {
   const template = build();
 

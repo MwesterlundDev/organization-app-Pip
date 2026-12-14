@@ -8,18 +8,22 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "sign-in": "tsx scripts/sign-in.ts",
-    "converge": "tsx scripts/convergence.ts",
-    "typecheck": "tsc -p scripts/tsconfig.json"
+    "sign-in": "tsx --env-file-if-exists=../../.env scripts/sign-in.ts",
+    "converge": "tsx --env-file-if-exists=../../.env scripts/convergence.ts",
+    "typecheck": "tsc -p scripts/tsconfig.json",
+    "events": "tsx --env-file-if-exists=../../.env scripts/events.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1189.0",
     "@aws-sdk/lib-dynamodb": "^3.1189.0",
-    "@pip/core": "workspace:*"
+    "@pip/core": "workspace:*",
+    "@pip/sync": "workspace:*",
+    "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.165",
     "@types/node": "^26.6.12",
+    "fast-check": "^4.11.0",
     "tsx": "^4.23.16",
     "vitest": "^5.1.2"
   }

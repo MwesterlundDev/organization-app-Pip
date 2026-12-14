@@ -7,3 +7,10 @@ cdk.out
 .env.*
 .DS_Store
 docs
+dist-check
+
+# Expo generated native projects (rebuilt by `expo prebuild`)
+apps/mobile/ios
+apps/mobile/android
+apps/mobile/.expo
+!.env.example

@@ -170,7 +170,7 @@ The database tests run the generated migration on an in-memory SQLite database a
 - [x] Foundations: monorepo, CI, empty CDK stack deployed
 - [x] Core package: events, clock, reducer, SQLite schema, property tests
 - [x] Sync backend: DynamoDB event log, push and pull API, Google sign-in
-- [ ] Phone app, local-first: capture and sync (working on a device, final checks left)
+- [x] Phone app, local-first: capture and sync
 - [ ] Pip's brain: first steps and "not now" conversations via Bedrock
 - [ ] The face and week list: the first usable version
 - [ ] Nudges and push notifications

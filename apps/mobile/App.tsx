@@ -19,16 +19,18 @@ import { store } from './src/db';
 import { controller, getStatus, startSync, subscribeToStatus } from './src/sync';
 import { useVoiceCapture } from './src/useVoiceCapture';
 
+const openTasks = () => store.listTasks({ status: 'open' });
+
 export default function App() {
   const status = useSyncExternalStore(subscribeToStatus, getStatus);
   const signedIn = useSyncExternalStore(subscribeToAuth, isSignedIn);
   const [text, setText] = useState('');
   const [fromVoice, setFromVoice] = useState(false);
-  const [tasks, setTasks] = useState<Task[]>(() => store.listTasks());
+  const [tasks, setTasks] = useState<Task[]>(() => openTasks());
 
   useEffect(startSync, []);
   // Refresh the list whenever sync finishes, since a sync can bring in tasks from other devices.
-  useEffect(() => setTasks(store.listTasks()), [status]);
+  useEffect(() => setTasks(openTasks()), [status]);
 
   const voice = useVoiceCapture((transcript) => {
     setText(transcript);
@@ -40,9 +42,24 @@ export default function App() {
     store.capture(text, fromVoice ? 'voice' : 'text');
     setText('');
     setFromVoice(false);
-    setTasks(store.listTasks());
+    setTasks(openTasks());
     controller.notifyWrite();
   }, [text, fromVoice]);
+
+  // A closed task can't be reopened yet, so ask before writing the event.
+  const checkOff = useCallback((task: Task) => {
+    Alert.alert('Done with this?', displayTitle(task), [
+      { text: 'Not yet', style: 'cancel' },
+      {
+        text: 'Done',
+        onPress: () => {
+          store.record(task.taskId, 'Done', {});
+          setTasks(openTasks());
+          controller.notifyWrite();
+        },
+      },
+    ]);
+  }, []);
 
   const onSignIn = useCallback(async () => {
     try {
@@ -76,9 +93,16 @@ export default function App() {
           style={styles.list}
           data={tasks}
           keyExtractor={(task) => task.taskId}
-          ListEmptyComponent={<Text style={styles.empty}>Nothing yet. Add the first thing.</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>Nothing to do. Add something.</Text>}
           renderItem={({ item }) => (
             <View style={styles.row}>
+              <Pressable
+                style={styles.check}
+                onPress={() => checkOff(item)}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel={`Mark done: ${displayTitle(item)}`}
+              />
               <Text style={styles.rowText}>{displayTitle(item)}</Text>
             </View>
           )}
@@ -134,8 +158,16 @@ const styles = StyleSheet.create({
   warning: { color: '#b45309', marginBottom: 12 },
   list: { flex: 1 },
   empty: { color: '#999', marginTop: 24, textAlign: 'center' },
-  row: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#ddd' },
-  rowText: { fontSize: 17 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: '#ddd',
+  },
+  rowText: { flex: 1, fontSize: 17 },
+  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#999' },
   inputRow: { flexDirection: 'row', gap: 8, paddingVertical: 8 },
   input: {
     flex: 1,

@@ -2,3 +2,4 @@ dist
 cdk.out
 pnpm-lock.yaml
 docs
+packages/core/drizzle

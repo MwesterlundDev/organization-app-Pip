@@ -7,9 +7,18 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "drizzle-kit": "^0.31.11",
+    "fast-check": "^4.11.0",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "uuid": "^14.0.3",
+    "zod": "^4.6.7"
   }
 }

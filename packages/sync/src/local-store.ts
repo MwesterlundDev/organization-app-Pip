@@ -72,6 +72,16 @@ export class LocalStore {
     return { taskId, event };
   }
 
+  /**
+   * Capture under an id chosen by the caller, unless it was captured already. For imports that
+   * may be retried. Returns whether anything was written.
+   */
+  captureOnce(taskId: string, rawText: string, source: 'text' | 'voice'): boolean {
+    if (this.eventsFor(taskId).length > 0) return false;
+    this.record(taskId, 'TaskCaptured', { rawText: rawText.trim(), source });
+    return true;
+  }
+
   /** Write one local event and update the task it belongs to. */
   record(
     taskId: string,

@@ -30,6 +30,7 @@ const config: ExpoConfig = {
     'expo-sqlite',
     'expo-secure-store',
     'expo-web-browser',
+    './plugins/withSiriCapture',
     [
       'expo-speech-recognition',
       {

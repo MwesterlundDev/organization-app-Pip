@@ -31,6 +31,14 @@ describe('capture', () => {
     expect(store.listTasks()).toEqual([]);
   });
 
+  it('takes in the same imported capture only once', () => {
+    const { store } = phone();
+    expect(store.captureOnce('from-siri', 'call mum', 'voice')).toBe(true);
+    expect(store.captureOnce('from-siri', 'call mum', 'voice')).toBe(false);
+    expect(store.pendingCount()).toBe(1);
+    expect(store.listTasks().map((t) => t.rawText)).toEqual(['call mum']);
+  });
+
   it('lists newest first', () => {
     const { store, clock } = phone();
     store.capture('first');

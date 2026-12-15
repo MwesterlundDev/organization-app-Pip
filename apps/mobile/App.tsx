@@ -1,7 +1,16 @@
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentRef,
+} from 'react';
 import {
   Alert,
+  AppState,
+  Linking,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -16,6 +25,8 @@ import { displayTitle, type Task } from '@pip/core';
 import { isSignedIn, signIn, signedInEmail, subscribeToAuth } from './src/auth';
 import { isConfigured } from './src/config';
 import { store } from './src/db';
+import { importInbox } from './src/inbox';
+import { parseAddLink } from './src/links';
 import { controller, getStatus, startSync, subscribeToStatus } from './src/sync';
 import { useVoiceCapture } from './src/useVoiceCapture';
 
@@ -37,14 +48,47 @@ export default function App() {
     setFromVoice(true);
   });
 
+  // Pick up anything added with Siri, now and each time the app comes forward.
+  useEffect(() => {
+    const pickUp = async () => {
+      if ((await importInbox()) === 0) return;
+      setTasks(openTasks());
+      controller.notifyWrite();
+    };
+    void pickUp();
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void pickUp();
+    });
+    return () => listener.remove();
+  }, []);
+
+  // pip://add?text=... from a shortcut. Works when Pip is closed (the first link) or open.
+  useEffect(() => {
+    const handle = (url: string | null | undefined) => {
+      const link = url ? parseAddLink(url) : null;
+      if (!link) return;
+      store.capture(link.text, link.source);
+      setTasks(openTasks());
+      controller.notifyWrite();
+    };
+    void Linking.getInitialURL().then(handle);
+    const subscription = Linking.addEventListener('url', (event) => handle(event.url));
+    return () => subscription.remove();
+  }, []);
+
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const { cancel: cancelVoice } = voice;
+
   const add = useCallback(() => {
     if (!text.trim()) return;
     store.capture(text, fromVoice ? 'voice' : 'text');
+    cancelVoice();
+    input.current?.clear();
     setText('');
     setFromVoice(false);
     setTasks(openTasks());
     controller.notifyWrite();
-  }, [text, fromVoice]);
+  }, [text, fromVoice, cancelVoice]);
 
   // A closed task can't be reopened yet, so ask before writing the event.
   const checkOff = useCallback((task: Task) => {
@@ -110,6 +154,7 @@ export default function App() {
 
         <View style={styles.inputRow}>
           <TextInput
+            ref={input}
             style={styles.input}
             placeholder="What's on your mind?"
             value={text}

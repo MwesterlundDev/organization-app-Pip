@@ -13,6 +13,7 @@ import {
   tasks,
   tickHlc,
   formatHlc,
+  TEST_TASK_PREFIX,
   type Attachment,
   type DeviceId,
   type Event,
@@ -23,8 +24,7 @@ import { and, asc, desc, eq, isNull, notLike, sql } from 'drizzle-orm';
 import type { SyncDb } from './db.js';
 import type { PushResult } from './sync.js';
 
-/** Tasks made by the end-to-end test script. They exist in the log but are never shown. */
-export const TEST_TASK_PREFIX = 'convergence-test-';
+export { TEST_TASK_PREFIX };
 
 export type LocalStoreOptions = {
   deviceId: DeviceId;

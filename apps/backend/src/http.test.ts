@@ -1,6 +1,7 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';
 import { describe, expect, it } from 'vitest';
-import { pullHandler, pushHandler, type Deps } from './http.js';
+import { PipError } from '@pip/pip';
+import { converseHandler, pullHandler, pushHandler, type Deps } from './http.js';
 import { MemoryEventStore } from './memory-store.js';
 import { sampleEvent } from './store-contract.js';
 
@@ -158,5 +159,74 @@ describe('who may call', () => {
     const res = await pushHandler(deps)(request({ body: { events: [sampleEvent(1)] } }));
     expect(res.statusCode).toBe(500);
     expect(res.body).not.toContain('secret');
+  });
+});
+
+describe('POST /pip/converse', () => {
+  const answer = {
+    reply: 'Understandable. Too big, or bad timing?',
+    title: null,
+    outcome: null,
+    summary: null,
+  };
+  const valid = {
+    task: { rawText: 'renew passport' },
+    context: { now: '2026-12-15T18:40:00-05:00', timeZone: 'America/New_York' },
+    history: [{ role: 'user', text: 'ugh not now' }],
+  };
+  const make = (impl?: () => Promise<typeof answer>) => {
+    const calls: unknown[] = [];
+    const run = impl ?? (async () => answer);
+    const pip = {
+      generateFirstStep: run,
+      shrinkTask: async (...args: unknown[]) => (calls.push(['shrink', args]), run()),
+      replyNotNow: async (...args: unknown[]) => (calls.push(['not_now', args]), run()),
+    };
+    return { calls, handler: converseHandler({ pip, ownerEmail: OWNER }) };
+  };
+
+  it('returns Pip’s reply', async () => {
+    const { handler, calls } = make();
+    const res = await handler(request({ body: valid }));
+    expect(res.statusCode).toBe(200);
+    expect(bodyOf(res)).toEqual(answer);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('turns away a different Google account', async () => {
+    const { handler, calls } = make();
+    const res = await handler(
+      request({ body: valid, claims: { ...ownerClaims, email: 'other@example.com' } }),
+    );
+    expect(res.statusCode).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it('rejects a malformed request with 400', async () => {
+    const { handler } = make();
+    expect(
+      (await handler(request({ body: { ...valid, context: { now: 'tonight' } } }))).statusCode,
+    ).toBe(400);
+    expect((await handler(request({ rawBody: 'nope' }))).statusCode).toBe(400);
+  });
+
+  it('rejects a conversation that ends on Pip', async () => {
+    const { handler } = make();
+    const history = [{ role: 'pip', text: 'Hello.' }];
+    expect((await handler(request({ body: { ...valid, history } }))).statusCode).toBe(400);
+  });
+
+  it('answers 502 when Pip can’t, so the phone can use its canned prompts', async () => {
+    const { handler } = make(async () => {
+      throw new PipError('throttled');
+    });
+    expect((await handler(request({ body: valid }))).statusCode).toBe(502);
+  });
+
+  it('lets "shrink" ask for a smaller step with no conversation', async () => {
+    const { handler, calls } = make();
+    const res = await handler(request({ body: { ...valid, mode: 'shrink', history: [] } }));
+    expect(res.statusCode).toBe(200);
+    expect((calls[0] as string[])[0]).toBe('shrink');
   });
 });

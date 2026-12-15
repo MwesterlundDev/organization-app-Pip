@@ -16,7 +16,9 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "sign-in": "pnpm --filter @pip/backend sign-in",
     "converge": "pnpm --filter @pip/backend converge",
-    "events": "pnpm --filter @pip/backend events"
+    "events": "pnpm --filter @pip/backend events",
+    "pip": "pnpm --filter @pip/backend pip",
+    "pip-eval": "pnpm --filter @pip/backend pip-eval"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

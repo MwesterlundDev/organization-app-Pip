@@ -1,5 +1,7 @@
+export * from './converse.js';
 export * from './keys.js';
 export * from './memory-store.js';
+export * from './pip-worker.js';
 export * from './pull.js';
 export * from './push.js';
 export * from './store.js';

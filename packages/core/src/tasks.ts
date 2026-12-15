@@ -62,3 +62,6 @@ export type Task = {
 export function displayTitle(task: Pick<Task, 'title' | 'rawText'>): string {
   return task.title ?? task.rawText;
 }
+
+/** Tasks made by the end-to-end test script. They exist in the log but are never shown, and Pip ignores them. */
+export const TEST_TASK_PREFIX = 'convergence-test-';

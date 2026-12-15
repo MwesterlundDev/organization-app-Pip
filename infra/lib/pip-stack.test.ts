@@ -60,13 +60,13 @@ describe('API', () => {
     });
   });
 
-  it('puts the authorizer on both routes', () => {
+  it('puts the authorizer on every route', () => {
     const routes = template.findResources('AWS::ApiGatewayV2::Route');
-    expect(Object.keys(routes)).toHaveLength(2);
+    expect(Object.keys(routes)).toHaveLength(3);
     const keys = Object.values(routes)
       .map((r) => r.Properties.RouteKey)
       .sort();
-    expect(keys).toEqual(['GET /events', 'POST /events']);
+    expect(keys).toEqual(['GET /events', 'POST /events', 'POST /pip/converse']);
     for (const route of Object.values(routes)) {
       expect(route.Properties.AuthorizationType).toBe('JWT');
     }
@@ -84,7 +84,7 @@ describe('Lambdas', () => {
 
   it('run on Node 24 with the table name and owner set', () => {
     const functions = Object.values(template.findResources('AWS::Lambda::Function'));
-    expect(functions).toHaveLength(2);
+    expect(functions).toHaveLength(4);
     for (const fn of functions) {
       expect(fn.Properties.Runtime).toBe('nodejs24.x');
       expect(fn.Properties.Environment.Variables.OWNER_EMAIL).toBe('me@example.com');
@@ -92,13 +92,13 @@ describe('Lambdas', () => {
     }
   });
 
-  it('only the push function can write to the table', () => {
+  it('only the push function and Pip\u2019s worker can write to the table', () => {
     const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
     expect((policies.match(/dynamodb:PutItem/g) ?? []).length).toBeGreaterThan(0);
     const statements = Object.values(template.findResources('AWS::IAM::Policy')).map((p) =>
       JSON.stringify(p.Properties.PolicyDocument),
     );
-    expect(statements.filter((s) => s.includes('dynamodb:PutItem'))).toHaveLength(1);
+    expect(statements.filter((s) => s.includes('dynamodb:PutItem'))).toHaveLength(2);
   });
 });
 
@@ -135,5 +135,64 @@ describe('with no personal settings', () => {
 
   it('does not put any real address in the template', () => {
     expect(JSON.stringify(template.toJSON())).not.toMatch(/@gmail|googleusercontent/);
+  });
+});
+
+describe('Pip’s brain', () => {
+  const template = build(configured);
+
+  it('reacts only to newly captured tasks, from the stream', () => {
+    template.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
+      StartingPosition: 'LATEST',
+      MaximumRetryAttempts: 3,
+      FilterCriteria: {
+        Filters: [
+          {
+            Pattern: JSON.stringify({
+              eventName: ['INSERT'],
+              dynamodb: {
+                NewImage: {
+                  recordType: { S: ['log'] },
+                  event: { M: { type: { S: ['TaskCaptured'] } } },
+                },
+              },
+            }),
+          },
+        ],
+      },
+    });
+  });
+
+  it('parks failed records in a dead-letter queue instead of retrying forever', () => {
+    const [mapping] = Object.values(template.findResources('AWS::Lambda::EventSourceMapping'));
+    const target = mapping!.Properties.DestinationConfig.OnFailure.Destination['Fn::GetAtt'][0];
+    expect(template.toJSON().Resources[target].Type).toBe('AWS::SQS::Queue');
+  });
+
+  it('can call Haiku models on Bedrock and nothing broader', () => {
+    const statements = Object.values(template.findResources('AWS::IAM::Policy'))
+      .flatMap((p) => p.Properties.PolicyDocument.Statement)
+      .filter((s: { Action: unknown }) => JSON.stringify(s.Action).includes('bedrock'));
+    expect(statements.length).toBeGreaterThan(0);
+    for (const s of statements) {
+      expect(s.Action).toBe('bedrock:InvokeModel');
+      expect(JSON.stringify(s.Resource)).not.toContain('"*"');
+    }
+  });
+
+  it('has a signed-in route for conversations', () => {
+    template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
+      RouteKey: 'POST /pip/converse',
+      AuthorizationType: 'JWT',
+    });
+  });
+
+  it('passes the chosen model to both functions', () => {
+    const withModel = build({ ...configured, pipModelId: 'us.anthropic.claude-haiku-5-5' });
+    const functions = Object.values(withModel.findResources('AWS::Lambda::Function'));
+    const using = functions.filter(
+      (f) => f.Properties.Environment?.Variables?.PIP_MODEL_ID === 'us.anthropic.claude-haiku-5-5',
+    );
+    expect(using).toHaveLength(2);
   });
 });

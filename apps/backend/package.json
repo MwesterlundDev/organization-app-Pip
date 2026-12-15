@@ -11,14 +11,19 @@
     "sign-in": "tsx --env-file-if-exists=../../.env scripts/sign-in.ts",
     "converge": "tsx --env-file-if-exists=../../.env scripts/convergence.ts",
     "typecheck": "tsc -p scripts/tsconfig.json",
-    "events": "tsx --env-file-if-exists=../../.env scripts/events.ts"
+    "events": "tsx --env-file-if-exists=../../.env scripts/events.ts",
+    "pip": "tsx --env-file-if-exists=../../.env scripts/pip.ts",
+    "pip-eval": "tsx --env-file-if-exists=../../.env scripts/pip-eval.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1189.0",
     "@aws-sdk/lib-dynamodb": "^3.1189.0",
+    "@aws-sdk/util-dynamodb": "^3.996.10",
     "@pip/core": "workspace:*",
+    "@pip/pip": "workspace:*",
     "@pip/sync": "workspace:*",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.165",

@@ -18,4 +18,5 @@ new PipStack(app, 'PipStack', {
   },
   ownerEmail: process.env.PIP_OWNER_EMAIL?.trim(),
   googleClientIds: list(process.env.PIP_GOOGLE_CLIENT_ID),
+  pipModelId: process.env.PIP_MODEL_ID?.trim() || undefined,
 });

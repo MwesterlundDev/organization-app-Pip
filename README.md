@@ -4,7 +4,17 @@ A gentle, local-first task organizer with a small companion called Pip. It takes
 
 It runs on an iPhone (capture and organize) and a MacBook (do the work), and the two stay in sync without needing to be online at the same time.
 
-> **Status: work in progress.** The core logic and sync backend are built, and the phone app captures and syncs. Pip's brain and the Mac app come later. See [Roadmap](#roadmap).
+> **Status: work in progress.** The sync backend, Pip's brain and the phone app are built. Nudges and the Mac app come later. See [Roadmap](#roadmap).
+
+## What the phone does
+
+- **The face** shows one task, its tiny first step and Pip. Start a 5, 25 or 45 minute timer, finish it, or say "not now". The two longer timers ring a real iOS alarm.
+- **Not now** is a short chat: too big gets a smaller step, bad timing gets a new time. Without a connection, the same buttons work with stock lines.
+- **Today** is the queue the face draws from, which you can reorder by hand.
+- **Week** shows every open task by day.
+- **Fresh start** keeps what's urgent or still has a date ahead and drops the rest, after showing exactly what will happen.
+
+There are no counts, streaks or overdue marks anywhere.
 
 ## How it works
 
@@ -30,6 +40,7 @@ Pulling by `hlc` would miss events: a phone that was offline for an hour could u
 - Each field is **last-writer-wins**, ordered by `(hlc, eventId)`. An exact tie falls back to the event ID, so the result is deterministic.
 - **Done beats Dropped**, and a closed task stays closed. Later edits to other fields still apply.
 - A snooze and a move to another day compete for the same slot. The later one wins.
+- The queue order you set by hand is one number per task, so moving a task usually writes one event.
 - Attachments are a set, so adding in any order gives the same result.
 - Events that arrive before their task's capture are kept but hidden until it shows up.
 
@@ -65,12 +76,13 @@ flowchart LR
 
 ```
 apps/
-  mobile/      Expo app for iPhone: offline capture, voice, Google sign-in, sync (running on a device)
+  mobile/      Expo app for iPhone: the face, chat, week list, voice capture, sync (running on a device)
   desktop/     Electron app for Mac (not started)
   backend/     Sync API: event log store, push and pull handlers, Google auth (built)
 packages/
   core/        Events, clock, reducer and SQLite schema (built)
   sync/        The sync engine: local store, outbox, sync loop (built)
+  pip/         Pip's voice, reply format and Bedrock client (built)
 infra/         AWS CDK app: event table, HTTP API, Lambdas (deployed)
 ```
 
@@ -89,14 +101,19 @@ The engine that both apps share: a device's local copy of its events and tasks, 
 
 Everything the apps and the backend must agree on lives here, so there is one definition of an event and one set of rules for turning events into tasks.
 
-| Module       | What it does                                                                                                          |
-| ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `events.ts`  | The event envelope and all event types, validated with Zod                                                            |
-| `tasks.ts`   | The task read model                                                                                                   |
-| `hlc.ts`     | Hybrid logical clock: create, compare and update on receive, with a guard against a clock far in the future           |
-| `ids.ts`     | UUID v7 event IDs, which sort by creation time                                                                        |
-| `reducer.ts` | Turns events into a task, and decides whether a new event needs a full rebuild                                        |
-| `db/`        | Drizzle SQLite schema, row mappers and embedded migrations. It defines tables only, so each app brings its own driver |
+| Module          | What it does                                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `events.ts`     | The event envelope and all event types, validated with Zod                                                            |
+| `tasks.ts`      | The task read model                                                                                                   |
+| `hlc.ts`        | Hybrid logical clock: create, compare and update on receive, with a guard against a clock far in the future           |
+| `ids.ts`        | UUID v7 event IDs, which sort by creation time                                                                        |
+| `reducer.ts`    | Turns events into a task, and decides whether a new event needs a full rebuild                                        |
+| `now.ts`        | "What now?": the queue, its order, and the timer                                                                      |
+| `week.ts`       | Which day each task belongs to                                                                                        |
+| `freshStart.ts` | What a fresh start would keep, move and drop                                                                          |
+| `reorder.ts`    | The positions to write when you move a task in the queue                                                              |
+| `converse.ts`   | Pip's reply as the phone reads it, and the choices that work offline                                                  |
+| `db/`           | Drizzle SQLite schema, row mappers and embedded migrations. It defines tables only, so each app brings its own driver |
 
 ## Getting started
 
@@ -151,6 +168,10 @@ Needs Xcode and an iOS OAuth client. Copy `apps/mobile/.env.example` to `apps/mo
 pnpm --filter @pip/mobile ios --device
 ```
 
+After a change to native code or `app.config.ts`, regenerate the iOS project first with `pnpm --filter @pip/mobile exec expo prebuild -p ios`. The timer alarm uses AlarmKit, so it needs iOS 26 or later; on older versions the app works and says no alarm is coming.
+
+When the event schema changes, deploy the backend before installing the new app. The server rejects events it doesn't understand, and the phone doesn't resend them.
+
 ### Trying the sync API
 
 ```sh
@@ -171,7 +192,7 @@ The database tests run the generated migration on an in-memory SQLite database a
 - [x] Core package: events, clock, reducer, SQLite schema, property tests
 - [x] Sync backend: DynamoDB event log, push and pull API, Google sign-in
 - [x] Phone app, local-first: capture and sync
-- [ ] Pip's brain: first steps and "not now" conversations via Bedrock
-- [ ] The face and week list: the first usable version
+- [x] Pip's brain: first steps and "not now" conversations via Bedrock
+- [x] The face and week list: the first usable version
 - [ ] Nudges and push notifications
 - [ ] Mac app

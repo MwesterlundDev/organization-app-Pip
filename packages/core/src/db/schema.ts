@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type { Attachment } from '../attachments.js';
 import type { Event } from '../events.js';
 import type { ScheduledFor, Task } from '../tasks.js';
@@ -52,8 +52,10 @@ export const tasks = sqliteTable(
     deadline: text('deadline'),
     isDeskJob: integer('is_desk_job', { mode: 'boolean' }).notNull(),
     isUrgent: integer('is_urgent', { mode: 'boolean' }).notNull(),
+    position: real('position'),
     startCount: integer('start_count').notNull(),
     lastStartedAt: text('last_started_at'),
+    timerMinutes: integer('timer_minutes'),
     createdAt: text('created_at').notNull(),
     fieldClocks: text('field_clocks', { mode: 'json' }).$type<Task['fieldClocks']>().notNull(),
     latestVersion: text('latest_version').notNull(),

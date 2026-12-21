@@ -178,7 +178,7 @@ describe('POST /pip/converse', () => {
     const calls: unknown[] = [];
     const run = impl ?? (async () => answer);
     const pip = {
-      generateFirstStep: run,
+      generateFirstStep: async (...args: unknown[]) => (calls.push(['first_step', args]), run()),
       shrinkTask: async (...args: unknown[]) => (calls.push(['shrink', args]), run()),
       replyNotNow: async (...args: unknown[]) => (calls.push(['not_now', args]), run()),
     };
@@ -221,6 +221,13 @@ describe('POST /pip/converse', () => {
       throw new PipError('throttled');
     });
     expect((await handler(request({ body: valid }))).statusCode).toBe(502);
+  });
+
+  it('lets "first_step" ask again for a step with no conversation', async () => {
+    const { handler, calls } = make();
+    const res = await handler(request({ body: { ...valid, mode: 'first_step', history: [] } }));
+    expect(res.statusCode).toBe(200);
+    expect((calls[0] as string[])[0]).toBe('first_step');
   });
 
   it('lets "shrink" ask for a smaller step with no conversation', async () => {

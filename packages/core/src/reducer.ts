@@ -43,8 +43,10 @@ export function emptyDraft(taskId: string): Draft {
     deadline: null,
     isDeskJob: false,
     isUrgent: false,
+    position: null,
     startCount: 0,
     lastStartedAt: null,
+    timerMinutes: null,
     createdAt: null,
     fieldClocks: {},
     latestVersion: '',
@@ -102,6 +104,9 @@ export function applyEvent(draft: Draft, event: Event): Draft {
       if (p.isUrgent !== undefined && isLater(next, 'isUrgent', version)) {
         next = setClock(next, 'isUrgent', version, { isUrgent: p.isUrgent });
       }
+      if (p.position !== undefined && isLater(next, 'position', version)) {
+        next = setClock(next, 'position', version, { position: p.position });
+      }
       return next;
     }
 
@@ -119,15 +124,20 @@ export function applyEvent(draft: Draft, event: Event): Draft {
           })
         : next;
 
-    case 'Started':
+    case 'Started': {
+      const minutes = event.payload.minutes ?? null;
+      // The latest start wins. Two in the same instant take the longer one, whatever the order.
+      const latest =
+        next.lastStartedAt === null ||
+        event.createdAt > next.lastStartedAt ||
+        (event.createdAt === next.lastStartedAt && (minutes ?? 0) > (next.timerMinutes ?? 0));
       return {
         ...next,
         startCount: next.startCount + 1,
-        lastStartedAt:
-          next.lastStartedAt === null || event.createdAt > next.lastStartedAt
-            ? event.createdAt
-            : next.lastStartedAt,
+        lastStartedAt: latest ? event.createdAt : next.lastStartedAt,
+        timerMinutes: latest ? minutes : next.timerMinutes,
       };
+    }
 
     case 'Done':
       // Done beats Dropped. Between two Dones, the earliest stands.

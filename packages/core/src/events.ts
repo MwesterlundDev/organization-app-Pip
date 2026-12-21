@@ -58,6 +58,8 @@ export const TaskUpdated = envelope.extend({
       deadline: instant.nullable().optional(),
       isDeskJob: z.boolean().optional(),
       isUrgent: z.boolean().optional(),
+      /** Where you've put it in the queue, low first. `null` hands it back to the usual order. */
+      position: z.number().nullable().optional(),
     })
     .refine((p) => Object.values(p).some((v) => v !== undefined), {
       message: 'TaskUpdated must change at least one field',
@@ -77,7 +79,11 @@ export const MovedToDay = envelope.extend({
   payload: z.object({ day }),
 });
 
-export const Started = envelope.extend({ type: z.literal('Started'), payload: empty });
+export const Started = envelope.extend({
+  type: z.literal('Started'),
+  /** How long was signed up for. Left out means the usual five minutes. */
+  payload: z.object({ minutes: z.number().int().positive().optional() }),
+});
 
 export const Done = envelope.extend({ type: z.literal('Done'), payload: empty });
 

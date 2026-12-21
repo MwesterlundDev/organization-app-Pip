@@ -6,8 +6,11 @@ const text = z.string().min(1).max(2000);
 
 /** What the phone sends for one turn. The server keeps nothing between turns. */
 export const ConverseRequestSchema = z.object({
-  /** `not_now` continues a conversation. `shrink` asks for a smaller step straight away. */
-  mode: z.enum(['not_now', 'shrink']).default('not_now'),
+  /**
+   * `not_now` continues a conversation. `shrink` asks for a smaller step straight away, and
+   * `first_step` asks again for a step that never arrived.
+   */
+  mode: z.enum(['not_now', 'shrink', 'first_step']).default('not_now'),
   task: z.object({
     rawText: text,
     title: text.nullish(),
@@ -38,9 +41,11 @@ export async function handleConverse(pip: PipProvider, body: unknown): Promise<H
   }
   try {
     const reply =
-      mode === 'shrink'
-        ? await pip.shrinkTask(task, context)
-        : await pip.replyNotNow(task, context, history);
+      mode === 'first_step'
+        ? await pip.generateFirstStep(task, context)
+        : mode === 'shrink'
+          ? await pip.shrinkTask(task, context)
+          : await pip.replyNotNow(task, context, history);
     return { status: 200, body: reply };
   } catch (error) {
     if (!(error instanceof PipError)) throw error;

@@ -24,18 +24,28 @@ import {
   tomorrow,
   whatNow,
   type ConverseOutcome,
+  type FreshStart as FreshStartPlan,
   type Task,
   type TimerMinutes,
 } from '@pip/core';
 import { syncAlarm } from './src/alarm';
+import { askForStep } from './src/converse';
 import { isSignedIn, signIn, signedInEmail, subscribeToAuth } from './src/auth';
 import { CaptureBar } from './src/components/CaptureBar';
 import { isConfigured } from './src/config';
 import { store } from './src/db';
 import { importInbox } from './src/inbox';
 import { parseAddLink } from './src/links';
-import { DROPPED_LINE, LATER_TODAY_LINE, TOMORROW_LINE, doneLine } from './src/pipLines';
+import {
+  DROPPED_LINE,
+  FRESH_START_LINE,
+  LATER_TODAY_LINE,
+  NO_STEP_LINE,
+  TOMORROW_LINE,
+  doneLine,
+} from './src/pipLines';
 import { Face } from './src/screens/Face';
+import { FreshStart } from './src/screens/FreshStart';
 import { NotNow } from './src/screens/NotNow';
 import { TodayQueue } from './src/screens/TodayQueue';
 import { TaskSheet, type TaskChange } from './src/screens/TaskSheet';
@@ -55,6 +65,9 @@ export default function App() {
   const [notNow, setNotNow] = useState<Task | null>(null);
   // The task whose sheet is open. Looked up by id, so the sheet shows each change at once.
   const [detailsId, setDetailsId] = useState<string | null>(null);
+  const [freshStart, setFreshStart] = useState(false);
+  // The task Pip is being asked about again.
+  const [askingId, setAskingId] = useState<string | null>(null);
 
   useEffect(startSync, []);
   // Refresh whenever sync finishes, since a sync can bring in tasks and Pip's first steps.
@@ -214,6 +227,39 @@ export default function App() {
     [afterWrite],
   );
 
+  const askAgain = useCallback(
+    async (task: Task) => {
+      setAskingId(task.taskId);
+      const reply = await askForStep(task);
+      setAskingId(null);
+      // Things may have moved on while Pip was thinking.
+      const current = store.getTask(task.taskId);
+      if (!current || current.status !== 'open' || current.firstStep) return;
+      if (reply?.outcome?.type !== 'FirstStepSuggested') return setNote(NO_STEP_LINE);
+      const { type, payload } = outcomeEvent(reply.outcome);
+      store.record(task.taskId, type, payload);
+      if (reply.title && !current.title) {
+        store.record(task.taskId, 'TaskUpdated', { title: reply.title });
+      }
+      afterWrite(null);
+    },
+    [afterWrite],
+  );
+
+  const startFresh = useCallback(
+    (plan: FreshStartPlan) => {
+      const today = localDay(new Date());
+      for (const task of plan.move) store.record(task.taskId, 'MovedToDay', { day: today });
+      for (const task of plan.drop) {
+        store.record(task.taskId, 'Dropped', { reason: 'fresh start' });
+      }
+      setFreshStart(false);
+      setScreen('face');
+      afterWrite(FRESH_START_LINE);
+    },
+    [afterWrite],
+  );
+
   // Pick up anything added with Siri, now and each time the app comes forward.
   useEffect(() => {
     const pickUp = async () => {
@@ -274,6 +320,7 @@ export default function App() {
             today={localDay(new Date(nowMs))}
             syncDetails={syncDetails}
             onOpen={openDetails}
+            onFreshStart={() => setFreshStart(true)}
             onBack={() => setScreen('face')}
           />
         ) : (
@@ -312,6 +359,8 @@ export default function App() {
               onStart={start}
               onNotNow={setNotNow}
               onDetails={openDetails}
+              asking={now.task !== null && now.task.taskId === askingId}
+              onAskAgain={askAgain}
               onStop={stop}
               onDone={done}
             />
@@ -336,6 +385,15 @@ export default function App() {
           onDone={() => done(details)}
           onDrop={() => drop(details)}
           onClose={() => setDetailsId(null)}
+        />
+      )}
+      {freshStart && (
+        <FreshStart
+          tasks={tasks}
+          nowMs={nowMs}
+          today={localDay(new Date(nowMs))}
+          onConfirm={startFresh}
+          onClose={() => setFreshStart(false)}
         />
       )}
       <StatusBar style="auto" />

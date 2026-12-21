@@ -8,8 +8,21 @@ export type Turn = { role: 'user' | 'pip'; text: string };
 /** Waiting longer than this is worse than a stock line. */
 const TIMEOUT_MS = 15_000;
 
-/** One turn with Pip, or null if it can't be reached, so the caller uses the stock lines. */
-export async function askPip(task: Task, history: Turn[]): Promise<ConverseReply | null> {
+/** One turn of a "not now" chat, or null if Pip can't be reached, so stock lines are used. */
+export function askPip(task: Task, history: Turn[]): Promise<ConverseReply | null> {
+  return request('not_now', task, history);
+}
+
+/** Ask again for a first step that never arrived. Null if Pip can't be reached. */
+export function askForStep(task: Task): Promise<ConverseReply | null> {
+  return request('first_step', task, []);
+}
+
+async function request(
+  mode: 'not_now' | 'first_step',
+  task: Task,
+  history: Turn[],
+): Promise<ConverseReply | null> {
   if (!isConfigured || !isSignedIn()) return null;
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
@@ -18,7 +31,7 @@ export async function askPip(task: Task, history: Turn[]): Promise<ConverseReply
       'POST',
       '/pip/converse',
       {
-        mode: 'not_now',
+        mode,
         task: {
           rawText: task.rawText.slice(0, 2000),
           title: task.title,

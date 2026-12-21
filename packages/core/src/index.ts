@@ -2,6 +2,7 @@ export * from './attachments.js';
 export * from './converse.js';
 export * from './days.js';
 export * from './events.js';
+export * from './freshStart.js';
 export * from './hlc.js';
 export * from './ids.js';
 export * from './now.js';

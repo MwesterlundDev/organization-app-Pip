@@ -9,13 +9,22 @@ type Props = {
   /** The detail behind the sync dot. */
   syncDetails: string;
   onOpen: (task: Task) => void;
+  onFreshStart: () => void;
   onBack: () => void;
 };
 
 const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Today, the next six days, Later and No day yet. No counts and nothing marked overdue. */
-export function WeekList({ tasks, nowMs, today, syncDetails, onOpen, onBack }: Props) {
+export function WeekList({
+  tasks,
+  nowMs,
+  today,
+  syncDetails,
+  onOpen,
+  onFreshStart,
+  onBack,
+}: Props) {
   const week = groupWeek(tasks, { nowMs, today });
 
   const row = (task: Task, showDay = false) => {
@@ -67,6 +76,14 @@ export function WeekList({ tasks, nowMs, today, syncDetails, onOpen, onBack }: P
             {week.noDay.map((task) => row(task))}
           </View>
         )}
+        <Pressable
+          style={styles.fresh}
+          onPress={onFreshStart}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
+          <Text style={styles.freshText}>Fresh start…</Text>
+        </Pressable>
         <Text style={styles.sync}>{syncDetails}</Text>
       </ScrollView>
     </View>
@@ -85,5 +102,7 @@ const styles = StyleSheet.create({
   },
   name: { color: '#111827', fontSize: 17 },
   tags: { color: '#9ca3af', fontSize: 13, marginTop: 2 },
+  fresh: { alignSelf: 'center', marginTop: 40 },
+  freshText: { color: '#6b7280', fontSize: 16 },
   sync: { color: '#9ca3af', fontSize: 12, textAlign: 'center', marginVertical: 24 },
 });

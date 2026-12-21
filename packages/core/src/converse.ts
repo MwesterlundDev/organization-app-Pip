@@ -23,6 +23,8 @@ export type ConverseOutcome = z.infer<typeof OutcomeSchema>;
 
 export const ConverseReplySchema = z.object({
   reply: z.string().min(1),
+  /** A tidy name for the task, sent along with a first step. */
+  title: z.string().min(1).nullish(),
   outcome: OutcomeSchema.nullable(),
   summary: z.string().min(1).nullable(),
 });

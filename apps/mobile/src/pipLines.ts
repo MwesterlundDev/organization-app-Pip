@@ -53,6 +53,12 @@ export function smallerStep(shrinkLevel: number): string {
 /** After dropping a task from its sheet. */
 export const DROPPED_LINE = 'Dropped. No further action will be taken.';
 
+/** When asking again for a first step gets nowhere. */
+export const NO_STEP_LINE = 'I can’t be reached just now. The task isn’t going anywhere.';
+
+/** After a fresh start. */
+export const FRESH_START_LINE = 'Fresh start. The previous quarter has been archived.';
+
 /** A line for finishing a task. Rotates, so it doesn't get stale. */
 export function doneLine(): string {
   return DONE[Math.floor(Math.random() * DONE.length)]!;

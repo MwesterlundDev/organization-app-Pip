@@ -22,6 +22,9 @@ type Props = {
   noAlarm: boolean;
   onNotNow: (task: Task) => void;
   onDetails: (task: Task) => void;
+  /** Pip is being asked again for this task's first step. */
+  asking: boolean;
+  onAskAgain: (task: Task) => void;
   /** Stop for now. `until` is an instant for later today, or null for tomorrow. */
   onStop: (task: Task, until: string | null) => void;
   onDone: (task: Task) => void;
@@ -41,6 +44,8 @@ export function Face({
   onDetails,
   onStop,
   onDone,
+  asking,
+  onAskAgain,
 }: Props) {
   const { task, startedAt } = now;
   // Which task "stop here" was tapped on, so the question never carries over to another one.
@@ -72,10 +77,13 @@ export function Face({
           <Text style={styles.label}>First step</Text>
           <Text style={styles.step}>{task.firstStep.text}</Text>
         </>
-      ) : isThinking(task, nowMs) ? (
+      ) : asking || isThinking(task, nowMs) ? (
         <Text style={styles.thinking}>Pip is thinking…</Text>
       ) : (
-        <Text style={styles.quiet}>Pip hasn&apos;t got a step for this one yet.</Text>
+        <>
+          <Text style={styles.quiet}>Pip hasn&apos;t got a step for this one yet.</Text>
+          <TextButton label="Ask Pip again" onPress={() => onAskAgain(task)} />
+        </>
       )}
 
       <TextButton label="Details" onPress={() => onDetails(task)} />

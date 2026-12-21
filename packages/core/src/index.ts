@@ -1,4 +1,5 @@
 export * from './attachments.js';
+export * from './converse.js';
 export * from './events.js';
 export * from './hlc.js';
 export * from './ids.js';

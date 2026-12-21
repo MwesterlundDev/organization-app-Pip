@@ -16,6 +16,7 @@ type Props = {
   /** A line of Pip's after finishing or putting off something. Shown for a moment. */
   note: string | null;
   onStart: (task: Task) => void;
+  onNotNow: (task: Task) => void;
   /** Stop for now. `until` is an instant for later today, or null for tomorrow. */
   onStop: (task: Task, until: string | null) => void;
   onDone: (task: Task) => void;
@@ -25,7 +26,7 @@ type Props = {
  * The face: one thing, its tiny first step, and Pip. Nothing else competes for attention, and
  * there are no counts or overdue marks anywhere.
  */
-export function Face({ now, nowMs, note, onStart, onStop, onDone }: Props) {
+export function Face({ now, nowMs, note, onStart, onNotNow, onStop, onDone }: Props) {
   const { task, startedAt } = now;
   // Which task "stop here" was tapped on, so the question never carries over to another one.
   const [stopping, setStopping] = useState<string | null>(null);
@@ -63,10 +64,13 @@ export function Face({ now, nowMs, note, onStart, onStop, onDone }: Props) {
       )}
 
       {startedAt === null ? (
-        <View style={styles.actions}>
-          <Button label="Start" primary onPress={() => onStart(task)} />
-          <Button label="Done" onPress={() => onDone(task)} />
-        </View>
+        <>
+          <View style={styles.actions}>
+            <Button label="Start" primary onPress={() => onStart(task)} />
+            <Button label="Done" onPress={() => onDone(task)} />
+          </View>
+          <TextButton label="Not now" onPress={() => onNotNow(task)} />
+        </>
       ) : (
         <Session
           left={timeLeftMs(startedAt, nowMs)}

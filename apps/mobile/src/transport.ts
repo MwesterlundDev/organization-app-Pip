@@ -3,12 +3,19 @@ import { AccessRefusedError, NetworkError, type SyncTransport } from '@pip/sync'
 import { getIdToken } from './auth';
 import { apiUrl } from './config';
 
-async function call(method: 'GET' | 'POST', path: string, body?: unknown) {
+/** A signed-in request to the API. */
+export async function call(
+  method: 'GET' | 'POST',
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+) {
   const token = await getIdToken();
   let response: Response;
   try {
     response = await fetch(`${apiUrl}${path}`, {
       method,
+      ...(signal ? { signal } : {}),
       headers: {
         authorization: `Bearer ${token}`,
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),

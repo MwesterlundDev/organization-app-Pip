@@ -11,12 +11,21 @@ const DONE = [
   'Done. Historians will be notified.',
 ];
 
-/** While the five minutes run. */
-export const STARTED_LINE =
-  'Five minutes on the clock. Leaving after that is allowed. So is staying.';
+/** While the timer runs. */
+export function startedLine(minutes: number): string {
+  return minutes === 5
+    ? 'Five minutes on the clock. Leaving after that is allowed. So is staying.'
+    : `${minutes} minutes. I’ll sound the alarm, so you can stop watching the clock.`;
+}
 
-/** When they're up. */
-export const TIME_UP_LINE = 'That’s the five. Stopping here is a perfectly good outcome.';
+/** When it's up. */
+export function timeUpLine(minutes: number): string {
+  return `That’s the ${minutes}. Stopping here is a perfectly good outcome.`;
+}
+
+/** When a long timer was asked for and the phone won't ring. */
+export const NO_ALARM_LINE =
+  'No alarm this time. Allow alarms for Pip in Settings, or keep half an eye on the clock.';
 
 /** After "stop here", once you've said when it comes back. */
 export const LATER_TODAY_LINE = 'Later it is. It isn’t going anywhere.';
@@ -40,6 +49,9 @@ export function smallerStep(shrinkLevel: number): string {
     ? 'Open it and look at it for one minute'
     : 'Just put it where you can see it';
 }
+
+/** After dropping a task from its sheet. */
+export const DROPPED_LINE = 'Dropped. No further action will be taken.';
 
 /** A line for finishing a task. Rotates, so it doesn't get stale. */
 export function doneLine(): string {

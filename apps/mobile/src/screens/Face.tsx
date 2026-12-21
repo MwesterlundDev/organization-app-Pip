@@ -4,19 +4,24 @@ import {
   displayTitle,
   isThinking,
   laterToday,
+  TIMER_CHOICES,
   timeLeftMs,
   type Task,
+  type TimerMinutes,
   type WhatNow,
 } from '@pip/core';
-import { STARTED_LINE, TIME_UP_LINE } from '../pipLines';
+import { NO_ALARM_LINE, startedLine, timeUpLine } from '../pipLines';
 
 type Props = {
   now: WhatNow;
   nowMs: number;
   /** A line of Pip's after finishing or putting off something. Shown for a moment. */
   note: string | null;
-  onStart: (task: Task) => void;
+  onStart: (task: Task, minutes: TimerMinutes) => void;
+  /** The running timer should ring, and the phone won't. */
+  noAlarm: boolean;
   onNotNow: (task: Task) => void;
+  onDetails: (task: Task) => void;
   /** Stop for now. `until` is an instant for later today, or null for tomorrow. */
   onStop: (task: Task, until: string | null) => void;
   onDone: (task: Task) => void;
@@ -26,7 +31,17 @@ type Props = {
  * The face: one thing, its tiny first step, and Pip. Nothing else competes for attention, and
  * there are no counts or overdue marks anywhere.
  */
-export function Face({ now, nowMs, note, onStart, onNotNow, onStop, onDone }: Props) {
+export function Face({
+  now,
+  nowMs,
+  note,
+  noAlarm,
+  onStart,
+  onNotNow,
+  onDetails,
+  onStop,
+  onDone,
+}: Props) {
   const { task, startedAt } = now;
   // Which task "stop here" was tapped on, so the question never carries over to another one.
   const [stopping, setStopping] = useState<string | null>(null);
@@ -63,17 +78,21 @@ export function Face({ now, nowMs, note, onStart, onNotNow, onStop, onDone }: Pr
         <Text style={styles.quiet}>Pip hasn&apos;t got a step for this one yet.</Text>
       )}
 
+      <TextButton label="Details" onPress={() => onDetails(task)} />
+
       {startedAt === null ? (
         <>
+          <Lengths label="Start for" onPick={(minutes) => onStart(task, minutes)} />
           <View style={styles.actions}>
-            <Button label="Start" primary onPress={() => onStart(task)} />
             <Button label="Done" onPress={() => onDone(task)} />
           </View>
           <TextButton label="Not now" onPress={() => onNotNow(task)} />
         </>
       ) : (
         <Session
-          left={timeLeftMs(startedAt, nowMs)}
+          left={timeLeftMs(task, startedAt, nowMs)}
+          minutes={task.timerMinutes ?? TIMER_CHOICES[0]}
+          noAlarm={noAlarm}
           nowMs={nowMs}
           stopping={stopping === task.taskId}
           onAskStop={() => setStopping(task.taskId)}
@@ -82,7 +101,7 @@ export function Face({ now, nowMs, note, onStart, onNotNow, onStop, onDone }: Pr
             setStopping(null);
             onStop(task, until);
           }}
-          onKeepGoing={() => onStart(task)}
+          onKeepGoing={(minutes) => onStart(task, minutes)}
           onDone={() => onDone(task)}
         />
       )}
@@ -93,6 +112,8 @@ export function Face({ now, nowMs, note, onStart, onNotNow, onStop, onDone }: Pr
 /** A started task: the countdown, then the choice, and "when?" if you stop. */
 function Session({
   left,
+  minutes,
+  noAlarm,
   nowMs,
   stopping,
   onAskStop,
@@ -102,12 +123,14 @@ function Session({
   onDone,
 }: {
   left: number;
+  minutes: number;
+  noAlarm: boolean;
   nowMs: number;
   stopping: boolean;
   onAskStop: () => void;
   onBack: () => void;
   onStop: (until: string | null) => void;
-  onKeepGoing: () => void;
+  onKeepGoing: (minutes: TimerMinutes) => void;
   onDone: () => void;
 }) {
   if (stopping) {
@@ -127,10 +150,10 @@ function Session({
   if (left === 0) {
     return (
       <View style={styles.session}>
-        <Text style={styles.pip}>{TIME_UP_LINE}</Text>
+        <Text style={styles.pip}>{timeUpLine(minutes)}</Text>
+        <Lengths label="Keep going for" onPick={onKeepGoing} />
         <View style={styles.actions}>
           <Button label="Stop here" primary onPress={onAskStop} />
-          <Button label="Keep going" onPress={onKeepGoing} />
         </View>
         <TextButton label="It’s done" onPress={onDone} />
       </View>
@@ -143,11 +166,25 @@ function Session({
       <Text style={styles.timer}>
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
       </Text>
-      <Text style={styles.pip}>{STARTED_LINE}</Text>
+      <Text style={styles.pip}>{noAlarm ? NO_ALARM_LINE : startedLine(minutes)}</Text>
       <View style={styles.actions}>
         <Button label="Done" primary onPress={onDone} />
       </View>
       <TextButton label="Stop here" onPress={onAskStop} />
+    </View>
+  );
+}
+
+/** The three lengths, side by side. */
+function Lengths({ label, onPick }: { label: string; onPick: (minutes: TimerMinutes) => void }) {
+  return (
+    <View style={styles.lengths}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.lengthRow}>
+        {TIMER_CHOICES.map((minutes) => (
+          <Button key={minutes} label={`${minutes} min`} primary onPress={() => onPick(minutes)} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -201,6 +238,8 @@ const styles = StyleSheet.create({
   buttonText: { color: '#111827', fontSize: 17, fontWeight: '600' },
   primaryText: { color: '#fff' },
   session: { marginTop: 32 },
+  lengths: { marginTop: 28 },
+  lengthRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   timer: {
     color: '#111827',
     fontSize: 56,

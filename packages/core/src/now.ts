@@ -9,8 +9,19 @@ import { TEST_TASK_PREFIX, type Task } from './tasks.js';
 /** A new task is "being thought about" by Pip for this long, then it's just a task with no step. */
 export const THINKING_WINDOW_MS = 60_000;
 
-/** The deal you make by pressing Start. */
-export const TIMER_MS = 5 * 60_000;
+/** The deals on offer, in minutes. The first is the usual one, and the longer two ring an alarm. */
+export const TIMER_CHOICES = [5, 25, 45] as const;
+export type TimerMinutes = (typeof TIMER_CHOICES)[number];
+
+/** How long a task's latest start was for. */
+export function timerMs(task: Task): number {
+  return (task.timerMinutes ?? TIMER_CHOICES[0]) * 60_000;
+}
+
+/** When the alarm for a started task should ring, or null if it's a short one with no alarm. */
+export function alarmAt(task: Task, started: number): number | null {
+  return timerMs(task) > TIMER_CHOICES[0] * 60_000 ? started + timerMs(task) : null;
+}
 
 /** A start nobody ever answered is forgotten after this long, so old timers don't linger. */
 export const START_EXPIRY_MS = 4 * 60 * 60_000;
@@ -54,9 +65,9 @@ export function startedAt(task: Task, nowMs: number): number | null {
   return start;
 }
 
-/** What's left of the five minutes. Zero once time is up. */
-export function timeLeftMs(started: number, nowMs: number): number {
-  return Math.min(TIMER_MS, Math.max(0, started + TIMER_MS - nowMs));
+/** What's left of the timer. Zero once time is up. */
+export function timeLeftMs(task: Task, started: number, nowMs: number): number {
+  return Math.min(timerMs(task), Math.max(0, started + timerMs(task) - nowMs));
 }
 
 /** The instant a "later today" task comes back, or null if that would already be tomorrow. */
@@ -89,38 +100,60 @@ export type WhatNow = {
 };
 
 /**
- * Order: a task with a deadline first (soonest), then an urgent one, then one that has come
- * back after a snooze or a move, then the rest. Ties go to the oldest, so nothing is buried.
+ * Order. Anything you've placed by hand stays in the order you gave it. Something unplaced that
+ * has a deadline or is urgent goes ahead of those, so it can't be buried; the rest goes after.
+ *
+ * Among the unplaced: a deadline first (soonest), then urgent, then one that has come back
+ * after a snooze or a move, then the rest. Ties go to the oldest.
  */
 const rank = (task: Task): number =>
   task.deadline !== null ? 0 : task.isUrgent ? 1 : task.scheduledFor !== null ? 2 : 3;
 
-function compare(a: Task, b: Task): number {
+const group = (task: Task): number => (task.position !== null ? 1 : rank(task) <= 1 ? 0 : 2);
+
+const order = <T extends string | number>(a: T, b: T): number => (a < b ? -1 : a > b ? 1 : 0);
+
+export function byPriority(a: Task, b: Task): number {
+  const placed = a.position !== null && b.position !== null;
   return (
-    rank(a) - rank(b) ||
-    (rank(a) === 0 ? (a.deadline! < b.deadline! ? -1 : a.deadline! > b.deadline! ? 1 : 0) : 0) ||
-    (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0) ||
-    (a.taskId < b.taskId ? -1 : a.taskId > b.taskId ? 1 : 0)
+    group(a) - group(b) ||
+    (placed ? order(a.position!, b.position!) : rank(a) - rank(b)) ||
+    (!placed && rank(a) === 0 ? order(a.deadline!, b.deadline!) : 0) ||
+    order(a.createdAt, b.createdAt) ||
+    order(a.taskId, b.taskId)
+  );
+}
+
+export type Queued = {
+  task: Task;
+  /** Set if it has been started, which pins it to the front. */
+  startedAt: number | null;
+};
+
+/** Every task that's ready now, in the order the face will offer them. */
+export function queue(tasks: Task[], options: WhatNowOptions): Queued[] {
+  const ready = tasks
+    .filter(
+      (t) =>
+        t.status === 'open' &&
+        !t.taskId.startsWith(TEST_TASK_PREFIX) &&
+        !isScheduledLater(t, options.nowMs, options.today) &&
+        (options.includeDeskJobs || !t.isDeskJob),
+    )
+    .map((task) => ({ task, startedAt: startedAt(task, options.nowMs) }));
+
+  // Something you've started stays put, whatever else turns up. The latest start wins.
+  return ready.sort(
+    (a, b) => (b.startedAt ?? -Infinity) - (a.startedAt ?? -Infinity) || byPriority(a.task, b.task),
   );
 }
 
 export function whatNow(tasks: Task[], options: WhatNowOptions): WhatNow {
-  const ready = tasks.filter(
-    (t) =>
-      t.status === 'open' &&
-      !t.taskId.startsWith(TEST_TASK_PREFIX) &&
-      !isScheduledLater(t, options.nowMs, options.today),
-  );
-  const usable = ready.filter((t) => options.includeDeskJobs || !t.isDeskJob);
-  // Something you've started stays put, whatever else turns up. The latest start wins.
-  const [running] = usable
-    .map((task) => ({ task, start: startedAt(task, options.nowMs) }))
-    .filter((r): r is { task: Task; start: number } => r.start !== null)
-    .sort((a, b) => b.start - a.start);
-  const [first] = running ? [running.task] : [...usable].sort(compare);
+  const [first] = queue(tasks, options);
   return {
-    task: first ?? null,
-    startedAt: running?.start ?? null,
-    onlyDeskJobsLeft: first === undefined && ready.length > 0,
+    task: first?.task ?? null,
+    startedAt: first?.startedAt ?? null,
+    onlyDeskJobsLeft:
+      first === undefined && queue(tasks, { ...options, includeDeskJobs: true }).length > 0,
   };
 }

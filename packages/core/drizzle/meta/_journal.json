@@ -15,6 +15,20 @@
       "when": 1797281700998,
       "tag": "0001_loving_sir_ram",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797880445771,
+      "tag": "0002_solid_nightmare",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797882954323,
+      "tag": "0003_broken_micromax",
+      "breakpoints": true
     }
   ]
 }

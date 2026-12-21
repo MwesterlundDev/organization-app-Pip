@@ -25,6 +25,7 @@ export type ClockedField =
   | 'deadline'
   | 'isDeskJob'
   | 'isUrgent'
+  | 'position'
   | 'scheduledFor'
   | 'firstStep';
 
@@ -48,9 +49,13 @@ export type Task = {
   deadline: string | null;
   isDeskJob: boolean;
   isUrgent: boolean;
+  /** Set by reordering the queue by hand. Null means the usual order applies. */
+  position: number | null;
 
   startCount: number;
   lastStartedAt: string | null;
+  /** How long the latest start was for. Null means the usual five minutes. */
+  timerMinutes: number | null;
 
   createdAt: string;
   fieldClocks: Partial<Record<ClockedField, Version>>;

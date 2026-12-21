@@ -15,4 +15,12 @@ export const migrations: { tag: string; statements: string[] }[] = [
     tag: '0001_loving_sir_ram',
     statements: ['ALTER TABLE `events` ADD `sync_error` text;'],
   },
+  {
+    tag: '0002_solid_nightmare',
+    statements: ['ALTER TABLE `tasks` ADD `position` real;'],
+  },
+  {
+    tag: '0003_broken_micromax',
+    statements: ['ALTER TABLE `tasks` ADD `timer_minutes` integer;'],
+  },
 ];

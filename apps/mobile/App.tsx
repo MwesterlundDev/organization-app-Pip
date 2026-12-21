@@ -13,25 +13,33 @@ import {
   View,
 } from 'react-native';
 import {
+  alarmAt,
+  displayTitle,
   isThinking,
   localDay,
+  moveInQueue,
   outcomeEvent,
+  queue,
   timeLeftMs,
   tomorrow,
   whatNow,
   type ConverseOutcome,
   type Task,
+  type TimerMinutes,
 } from '@pip/core';
+import { syncAlarm } from './src/alarm';
 import { isSignedIn, signIn, signedInEmail, subscribeToAuth } from './src/auth';
 import { CaptureBar } from './src/components/CaptureBar';
 import { isConfigured } from './src/config';
 import { store } from './src/db';
 import { importInbox } from './src/inbox';
 import { parseAddLink } from './src/links';
-import { LATER_TODAY_LINE, TOMORROW_LINE, doneLine } from './src/pipLines';
-import { AllTasks } from './src/screens/AllTasks';
+import { DROPPED_LINE, LATER_TODAY_LINE, TOMORROW_LINE, doneLine } from './src/pipLines';
 import { Face } from './src/screens/Face';
 import { NotNow } from './src/screens/NotNow';
+import { TodayQueue } from './src/screens/TodayQueue';
+import { TaskSheet, type TaskChange } from './src/screens/TaskSheet';
+import { WeekList } from './src/screens/WeekList';
 import { controller, getStatus, startSync, subscribeToStatus } from './src/sync';
 
 const openTasks = () => store.listTasks({ status: 'open' });
@@ -42,22 +50,25 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>(() => openTasks());
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [note, setNote] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [screen, setScreen] = useState<'face' | 'today' | 'week'>('face');
   // The task being talked over, as it was when "not now" was tapped.
   const [notNow, setNotNow] = useState<Task | null>(null);
+  // The task whose sheet is open. Looked up by id, so the sheet shows each change at once.
+  const [detailsId, setDetailsId] = useState<string | null>(null);
 
   useEffect(startSync, []);
   // Refresh whenever sync finishes, since a sync can bring in tasks and Pip's first steps.
   useEffect(() => setTasks(openTasks()), [status]);
 
-  const now = useMemo(
-    () => whatNow(tasks, { nowMs, today: localDay(new Date(nowMs)), includeDeskJobs: false }),
-    [tasks, nowMs],
+  const options = useMemo(
+    () => ({ nowMs, today: localDay(new Date(nowMs)), includeDeskJobs: false }),
+    [nowMs],
   );
+  const now = useMemo(() => whatNow(tasks, options), [tasks, options]);
 
   // Time moves on: a snoozed task comes back, and "Pip is thinking…" runs out. Tick every
   // second only while the countdown is running.
-  const counting = now.startedAt !== null && timeLeftMs(now.startedAt, nowMs) > 0;
+  const counting = now.startedAt !== null && timeLeftMs(now.task!, now.startedAt, nowMs) > 0;
   useEffect(() => {
     const tick = setInterval(() => setNowMs(Date.now()), counting ? 1_000 : 5_000);
     return () => clearInterval(tick);
@@ -70,6 +81,19 @@ export default function App() {
     });
     return () => subscription.remove();
   }, []);
+
+  // Keep the phone's alarm in step with the running timer, however it was changed.
+  const ringAt =
+    now.task !== null && now.startedAt !== null ? alarmAt(now.task, now.startedAt) : null;
+  const ringTitle = now.task ? displayTitle(now.task) : '';
+  const [noAlarm, setNoAlarm] = useState(false);
+  useEffect(() => {
+    let current = true;
+    void syncAlarm(ringAt, ringTitle).then((ok) => current && setNoAlarm(!ok));
+    return () => {
+      current = false;
+    };
+  }, [ringAt, ringTitle]);
 
   // While Pip is working on the face's task, look for its answer every few seconds.
   const waitingForPip = now.task !== null && isThinking(now.task, nowMs);
@@ -101,10 +125,10 @@ export default function App() {
     controller.notifyWrite();
   }, []);
 
-  // "Keep going" is another start: five more minutes on the same deal.
+  // "Keep going" is another start, for as long as you pick.
   const start = useCallback(
-    (task: Task) => {
-      store.record(task.taskId, 'Started', {});
+    (task: Task, minutes: TimerMinutes) => {
+      store.record(task.taskId, 'Started', { minutes });
       afterWrite(null);
     },
     [afterWrite],
@@ -121,6 +145,7 @@ export default function App() {
 
   const done = useCallback(
     (task: Task) => {
+      setDetailsId(null);
       store.record(task.taskId, 'Done', {});
       afterWrite(doneLine());
     },
@@ -140,6 +165,50 @@ export default function App() {
   const remember = useCallback(
     (task: Task, summary: string) => {
       store.record(task.taskId, 'PipNote', {}, { summary });
+      afterWrite(null);
+    },
+    [afterWrite],
+  );
+
+  const details = tasks.find((t) => t.taskId === detailsId) ?? null;
+  const openDetails = useCallback((task: Task) => setDetailsId(task.taskId), []);
+
+  const change = useCallback(
+    (task: Task, update: TaskChange) => {
+      // Making something urgent or giving it a date lets the usual order move it up again.
+      const unplace =
+        task.position !== null && (update.isUrgent !== undefined || update.deadline !== undefined);
+      store.record(task.taskId, 'TaskUpdated', {
+        ...update,
+        ...(unplace ? { position: null } : {}),
+      });
+      afterWrite(null);
+    },
+    [afterWrite],
+  );
+
+  const move = useCallback(
+    (task: Task, day: string) => {
+      store.record(task.taskId, 'MovedToDay', { day });
+      afterWrite(null);
+    },
+    [afterWrite],
+  );
+
+  const drop = useCallback(
+    (task: Task) => {
+      store.record(task.taskId, 'Dropped', {});
+      setDetailsId(null);
+      afterWrite(DROPPED_LINE);
+    },
+    [afterWrite],
+  );
+
+  const reorder = useCallback(
+    (list: Task[], from: number, to: number) => {
+      for (const { taskId, position } of moveInQueue(list, from, to)) {
+        store.record(taskId, 'TaskUpdated', { position });
+      }
       afterWrite(null);
     },
     [afterWrite],
@@ -182,8 +251,8 @@ export default function App() {
     }
   }, []);
 
-  const showSyncDetails = () =>
-    Alert.alert('Sync', [statusLine(status, signedIn), signedInEmail()].filter(Boolean).join('\n'));
+  const syncDetails = [statusLine(status, signedIn), signedInEmail()].filter(Boolean).join('\n');
+  const showSyncDetails = () => Alert.alert('Sync', syncDetails);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -191,15 +260,32 @@ export default function App() {
         style={styles.screen}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {showAll ? (
-          <AllTasks tasks={tasks} onDone={done} onBack={() => setShowAll(false)} />
+        {screen === 'today' ? (
+          <TodayQueue
+            items={queue(tasks, options)}
+            onMove={reorder}
+            onOpen={openDetails}
+            onBack={() => setScreen('face')}
+          />
+        ) : screen === 'week' ? (
+          <WeekList
+            tasks={tasks}
+            nowMs={nowMs}
+            today={localDay(new Date(nowMs))}
+            syncDetails={syncDetails}
+            onOpen={openDetails}
+            onBack={() => setScreen('face')}
+          />
         ) : (
           <>
             <View style={styles.header}>
               <Text style={styles.wordmark}>Pip</Text>
               <View style={styles.headerRight}>
-                <Pressable onPress={() => setShowAll(true)} hitSlop={12}>
-                  <Text style={styles.link}>Everything</Text>
+                <Pressable onPress={() => setScreen('today')} hitSlop={12}>
+                  <Text style={styles.link}>Today</Text>
+                </Pressable>
+                <Pressable onPress={() => setScreen('week')} hitSlop={12}>
+                  <Text style={styles.link}>Week</Text>
                 </Pressable>
                 <Pressable onPress={showSyncDetails} hitSlop={12} accessibilityLabel="Sync status">
                   <View style={[styles.dot, { backgroundColor: dotColor(status, signedIn) }]} />
@@ -222,8 +308,10 @@ export default function App() {
               now={now}
               nowMs={nowMs}
               note={note}
+              noAlarm={noAlarm}
               onStart={start}
               onNotNow={setNotNow}
+              onDetails={openDetails}
               onStop={stop}
               onDone={done}
             />
@@ -237,6 +325,17 @@ export default function App() {
           onOutcome={(outcome, pipSays, summary) => decided(notNow, outcome, pipSays, summary)}
           onNote={(summary) => remember(notNow, summary)}
           onClose={() => setNotNow(null)}
+        />
+      )}
+      {details && (
+        <TaskSheet
+          task={details}
+          today={localDay(new Date(nowMs))}
+          onChange={(update) => change(details, update)}
+          onMove={(day) => move(details, day)}
+          onDone={() => done(details)}
+          onDrop={() => drop(details)}
+          onClose={() => setDetailsId(null)}
         />
       )}
       <StatusBar style="auto" />

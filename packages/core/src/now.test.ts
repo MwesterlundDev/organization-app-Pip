@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   START_EXPIRY_MS,
   THINKING_WINDOW_MS,
-  TIMER_MS,
+  alarmAt,
   isScheduledLater,
   isThinking,
   laterToday,
@@ -34,8 +34,10 @@ const task = (over: Partial<Task> = {}): Task => ({
   deadline: null,
   isDeskJob: false,
   isUrgent: false,
+  position: null,
   startCount: 0,
   lastStartedAt: null,
+  timerMinutes: null,
   createdAt: '2026-12-10T12:00:00.000Z',
   fieldClocks: {},
   latestVersion: '',
@@ -164,7 +166,7 @@ describe('a started task', () => {
   });
 
   it('is still running after time is up, until you answer', () => {
-    expect(startedAt(running(TIMER_MS + 60_000), NOW)).not.toBeNull();
+    expect(startedAt(running(6 * 60_000), NOW)).not.toBeNull();
   });
 
   it('is forgotten after long enough', () => {
@@ -195,13 +197,27 @@ describe('a started task', () => {
   });
 });
 
-describe('the five minutes', () => {
+describe('the timer', () => {
+  const five = 5 * 60_000;
+
   it('counts down to zero and no further', () => {
-    expect(timeLeftMs(NOW, NOW)).toBe(TIMER_MS);
-    expect(timeLeftMs(NOW - 60_000, NOW)).toBe(TIMER_MS - 60_000);
-    expect(timeLeftMs(NOW - TIMER_MS - 1, NOW)).toBe(0);
-    // A start stamped slightly ahead of the screen's clock still shows five minutes.
-    expect(timeLeftMs(NOW + 2_000, NOW)).toBe(TIMER_MS);
+    const t = task();
+    expect(timeLeftMs(t, NOW, NOW)).toBe(five);
+    expect(timeLeftMs(t, NOW - 60_000, NOW)).toBe(five - 60_000);
+    expect(timeLeftMs(t, NOW - five - 1, NOW)).toBe(0);
+    // A start stamped slightly ahead of the screen's clock still shows the full time.
+    expect(timeLeftMs(t, NOW + 2_000, NOW)).toBe(five);
+  });
+
+  it('runs as long as was signed up for', () => {
+    const long = task({ timerMinutes: 25 });
+    expect(timeLeftMs(long, NOW - five, NOW)).toBe(20 * 60_000);
+  });
+
+  it('rings only for the longer ones', () => {
+    expect(alarmAt(task(), NOW)).toBeNull();
+    expect(alarmAt(task({ timerMinutes: 5 }), NOW)).toBeNull();
+    expect(alarmAt(task({ timerMinutes: 45 }), NOW)).toBe(NOW + 45 * 60_000);
   });
 });
 
